@@ -1,9 +1,5 @@
 # ¡¡¡¡¡¡¡¡¡¡¡¡Problem5 PERO ESTE ES EL DE CHATGPT!!!!!!!
 
-
-
-
-
 ---
 title: "Problema 5 — Heatmaps de expresión génica"
 author: "Alba Reguera, Darío, Marcos"
@@ -15,33 +11,59 @@ editor_options:
 
 # 1. Objetivo
 
-En este trabajo vamos a comparar la expresión génica en muestras
-cerebrales de personas mayores con antecedentes de traumatismo
-craneoencefálico (TBI) y de personas del grupo control. Primero vamos a
-usar un mapa de calor para ver si hay genes o donantes con patrones de
-expresión parecidos. Después compararemos los dos grupos dentro de una
-misma región cerebral.
+En este trabajo vamos a comparar la expresión de los genes en muestras
+de cerebro de personas mayores. Un grupo está formado por personas que
+habían sufrido un traumatismo craneoencefálico (TBI) y el otro es el
+grupo control. Un TBI es una lesión cerebral que puede producirse, por
+ejemplo, tras un golpe fuerte en la cabeza. Queremos ver si hay genes
+que se expresan de forma diferente entre los dos grupos.
+
+Como tenemos datos de muchos genes, vamos a usar un **mapa de calor
+(*heatmap*)** para verlos de forma más sencilla. Cada fila es un gen,
+cada columna es una muestra y el color indica cuánto se expresa ese gen
+en esa muestra. Así podemos ver si hay muestras con patrones parecidos.
+Después haremos una comparación estadística para ver qué genes presentan
+diferencias entre los dos grupos.
 
 # 2. Buscamos y cargamos los datos
 
-Los datos proceden del conjunto de RNA-seq del Problema 5. La tabla de
-expresión contiene valores de FPKM. Los otros archivos incluyen
-información sobre los genes, las muestras y los donantes.
+## Buscamos los archivos en el proyecto
 
 ```{r}
 list.files("data/raw")
+```
 
-datos <- read.csv("data/raw/fpkm_table.csv", check.names = FALSE)
+[1] "columns-samples.csv" "DonorInformation.csv" "fpkm_table.csv"
+"rows-genes.csv"
+
+Una vez confirmamos que los archivos están dentro de nuestra carpeta de
+datos, modificamos sus nombres.
+
+## Cargamos los datos y establecemos otros nombres
+
+```{r}
+datos <- read.csv("data/raw/fpkm_table.csv")
 genes <- read.csv("data/raw/rows-genes.csv")
 muestras <- read.csv("data/raw/columns-samples.csv")
 pacientes <- read.csv("data/raw/DonorInformation.csv")
+```
 
+## Vemos los datos
+
+```{r}
+# Número de filas y columnas
 dim(datos)
+
+# Primeras 6 filas de las primeras 5 columnas
 head(datos[, 1:5])
+
+# Nombres de las columnas de la tabla de genes, muestras y pacientes
 names(genes)
 names(muestras)
 names(pacientes)
 ```
+
+![](images/clipboard-1549759296.png)
 
 La primera columna de `datos` contiene los identificadores de los genes.
 Las demás columnas contienen los valores de expresión de las muestras.
@@ -54,20 +76,33 @@ id_genes <- datos[[1]]
 matriz <- as.matrix(datos[, -1, drop = FALSE])
 
 if (!is.numeric(matriz)) {
-  stop("Hay alguna columna de expresión que R no ha leído como numérica.")
+  stop("Hay alguna columna de expresión no numérica.")
 }
 
 # Buscamos cada gen en la tabla de anotaciones.
 posicion_genes <- match(id_genes, genes$gene_id)
-genes_sin_correspondencia <- sum(is.na(posicion_genes))
+genes_NOcorrespondencia <- sum(is.na(posicion_genes))
 
-if (genes_sin_correspondencia > 0) {
+if (genes_NOcorrespondencia > 0) {
   stop(paste("Genes sin correspondencia en rows-genes.csv:",
-             genes_sin_correspondencia))
+             genes_NOcorrespondencia))
 }
+```
 
+Separamos la primera columna de `datos` (identificadores de los genes).
+Creamos una matriz con los valores de expresión. Cada fila representa un
+gen y cada columna, una muestra. Comprobamos que la matriz sea numérica.
+
+Usamos `match()` para buscar cada identificador en la
+columna `gene_id` de `rows-genes.csv`. Guardamos en `posicion_genes` la
+fila donde aparece cada gen. Esto lo hacemos para poder recuperar sus
+símbolos en el mismo orden que tienen los genes en la matriz, aunque las
+dos tablas estén ordenadas de forma distinta. Si algún identificador no
+aparece, aparece NA. Se cuenta el total de NA que nos sale.
+
+```{r}
 # Si falta algún símbolo, usamos el identificador de ese gen.
-simbolos <- trimws(as.character(genes$gene_symbol[posicion_genes]))
+simbolos <- as.character(genes$gene_symbol[posicion_genes])
 sin_simbolo <- is.na(simbolos) | simbolos == ""
 simbolos[sin_simbolo] <- as.character(id_genes[sin_simbolo])
 
@@ -78,31 +113,41 @@ dim(matriz)
 head(matriz[, 1:5, drop = FALSE])
 ```
 
-Partimos de `r nrow(matriz)` genes y `r ncol(matriz)` muestras. Buscamos
-los símbolos usando el identificador de cada gen, así podemos etiquetar
-las filas aunque las dos tablas estén en distinto orden.
+![](images/clipboard-2096687447.png){width="461"}
+
+Usamos el símbolo de cada gen para nombrar su fila en la matriz. Por
+defecto, si falta el símbolo, se pone su identificador. Si un nombre se
+repite, añadimos un sufijo para distinguirlo. La matriz contiene **3.000
+genes y 377 muestras**.
 
 # 4. Relacionamos las muestras con sus metadatos
 
 ```{r}
-# Escribe los nombres exactos que aparecen en names(muestras).
-col_muestra <- "REEMPLAZAR_ID_MUESTRA"
-col_donante <- "REEMPLAZAR_ID_DONANTE"
-col_region <- "REEMPLAZAR_REGION_CEREBRAL"
+# Columnas de la tabla de muestras.
+col_muestra <- "rnaseq_profile_id"
+col_donante <- "donor_id"
+col_region <- "structure_name"
 
-# Si el grupo está en muestras, escribe aquí su columna.
-# Si está en pacientes, deja col_grupo_muestras <- NULL
-# y rellena las dos columnas de pacientes.
-col_grupo_muestras <- "REEMPLAZAR_GRUPO"
-col_id_pacientes <- NULL
-col_grupo_pacientes <- NULL
+# El grupo se obtiene de la tabla de pacientes.
+col_grupo_muestras <- NULL
+col_id_pacientes <- "donor_id"
+col_grupo_pacientes <- "ever_tbi_w_loc"
 
-columnas_muestras <- c(col_muestra, col_donante, col_region,
-                       col_grupo_muestras)
+columnas_muestras <- c(col_muestra, col_donante, col_region)
 
 if (!all(columnas_muestras %in% names(muestras))) {
   stop("Revisa los nombres de las columnas con names(muestras).")
 }
+```
+
+Indicamos qué columnas contienen los datos de la muestra, el donante, la
+región cerebral y el grupo. Antes de continuar, comprobamos que las
+columnas que vamos a usar de la tabla `muestras` existen.
+
+HASTA AQUI LO HE ESCRITO Y CREO QUE ESTA BIEN, TIPO, NO ME SAL ENADA
+RARO EN EL CODIGO (ME SALE UN ERROR PERO CREO QUE LO HE SOLUCIONADO)
+
+```{r}
 
 # Ponemos los metadatos en el mismo orden que las columnas de la matriz.
 id_muestras <- trimws(as.character(muestras[[col_muestra]]))
@@ -379,8 +424,8 @@ hacemos una prueba para cada gen.
 ```{=html}
 <!--
 
-
-AQUI PONEMOS LAS CONCLUSIONES
+-->
+```
 
 La comparación se limita a la región cerebral seleccionada y a los genes
 disponibles en el CSV. El modelo compara los dos grupos sin ajustar por
@@ -392,3 +437,5 @@ el grupo de TBI en los donantes analizados.
 ```{r}
 sessionInfo()
 ```
+
+
