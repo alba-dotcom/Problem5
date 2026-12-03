@@ -373,17 +373,9 @@ hacemos una prueba para cada gen.
 
 ```{=html}
 <!--
-Después de pulsar Knit, sustituye este comentario por tus conclusiones.
 
-1. Mira la barra de color del heatmap. Describe si los donantes TBI y
-control aparecen mezclados o si hay ramas con predominio de un grupo.
-2. Si salen genes con FDR < 0,05, menciona cuáles destacan y en qué grupo
-tienen mayor expresión. Si salen cero, escribe que con estos datos
-no se detectaron diferencias al umbral de FDR del 5 %.
-3. Si algún gen significativo aparece en el heatmap, mira su posición
-en el árbol de las filas y describe si forma un bloque con otros.
--->
-```
+
+AQUI PONEMOS LAS CONCLUSIONES
 
 La comparación se limita a la región cerebral seleccionada y a los genes
 disponibles en el CSV. El modelo compara los dos grupos sin ajustar por
